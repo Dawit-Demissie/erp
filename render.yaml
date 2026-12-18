@@ -22,7 +22,7 @@ services:
     plan: free
     rootDir: frontend
     buildCommand: npm install --include=dev && npm run build
-    startCommand: npx next start -p ${PORT:-3001}
+    startCommand: npx next start -H 0.0.0.0 -p ${PORT:-3001}
     envVars:
       - key: NEXT_PUBLIC_API_URL
         sync: false
