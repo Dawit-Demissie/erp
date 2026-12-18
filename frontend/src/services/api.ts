@@ -6,7 +6,7 @@ export const API_ORIGIN = API_BASE_URL.replace(/\/api$/, '');
 
 const API = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 5000,
+  timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
 
