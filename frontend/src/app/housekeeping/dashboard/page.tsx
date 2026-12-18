@@ -267,9 +267,16 @@ export default function HousekeepingDashboard() {
     setLoading(true);
     try {
       let apiRooms: Room[] = [];
+      let apiHkTasks: any[] = [];
+      let roomsApiOk = false;
       try {
-        const res = await API.get('/rooms');
+        const [res, hkRes] = await Promise.all([
+          API.get('/rooms', { noCache: true } as any),
+          API.get('/operations/housekeeping', { noCache: true } as any).catch(() => ({ data: { data: [] } })),
+        ]);
         apiRooms = res.data?.data || res.data || [];
+        apiHkTasks = hkRes.data?.data || hkRes.data || [];
+        roomsApiOk = Array.isArray(apiRooms) && apiRooms.length > 0;
       } catch (err) {
         console.warn('API get rooms failed:', err);
       }
@@ -312,7 +319,9 @@ export default function HousekeepingDashboard() {
       ];
 
       const roomMap = new Map<string, Room>();
-      defaultRooms.forEach((r) => roomMap.set(String(r.room_number), r));
+      if (!roomsApiOk) {
+        defaultRooms.forEach((r) => roomMap.set(String(r.room_number), r));
+      }
 
       apiRooms.forEach((r) => {
         if (r.room_number) {
@@ -322,13 +331,15 @@ export default function HousekeepingDashboard() {
         }
       });
 
-      localRooms.forEach((r) => {
-        if (r.room_number) {
-          const num = String(r.room_number);
-          const prev = roomMap.get(num) || ({} as Room);
-          roomMap.set(num, { ...prev, ...r });
-        }
-      });
+      if (!roomsApiOk) {
+        localRooms.forEach((r) => {
+          if (r.room_number) {
+            const num = String(r.room_number);
+            const prev = roomMap.get(num) || ({} as Room);
+            roomMap.set(num, { ...prev, ...r });
+          }
+        });
+      }
 
       // Default sample maintenance report if none exists
       if (storedMaintenance.length === 0) {
@@ -401,8 +412,48 @@ export default function HousekeepingDashboard() {
       }
       setActivities(storedActivities);
 
-      // Default demo turnover task if empty
-      if (storedTasks.length === 0) {
+      if (roomsApiOk) {
+        const taskMap = new Map<string, CleaningTask>();
+        apiHkTasks
+          .filter((t: any) => t.status !== 'Completed')
+          .forEach((t: any) => {
+            const rm = String(t.room_number || t.room_id || '');
+            if (rm) {
+              taskMap.set(rm, {
+                id: `api-hk-${t.task_id || rm}`,
+                room_number: rm,
+                type: 'Turnover Cleaning (Checkout)',
+                typeAm: 'የመውጫ ጽዳት እና ዝግጅት',
+                guest_name: 'Checked-Out Guest',
+                checkout_time: t.created_at ? new Date(t.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+                created_at: t.created_at || new Date().toISOString(),
+                status: 'Cleaning',
+                priority: 'Urgent',
+                notes: t.notes || `Turnover cleaning for Room ${rm}`,
+              });
+            }
+          });
+        apiRooms
+          .filter((r) => r.status === 'Cleaning' || r.status === 'Dirty')
+          .forEach((r) => {
+            const rm = String(r.room_number);
+            if (!taskMap.has(rm)) {
+              taskMap.set(rm, {
+                id: `db-room-${rm}`,
+                room_number: rm,
+                type: 'Turnover Cleaning (Checkout)',
+                typeAm: 'የመውጫ ጽዳት እና ዝግጅት',
+                guest_name: r.guest_name || 'Checked-Out Guest',
+                checkout_time: 'Live DB',
+                created_at: new Date().toISOString(),
+                status: 'Cleaning',
+                priority: 'Urgent',
+                notes: `Room ${rm} marked ${r.status} in database`,
+              });
+            }
+          });
+        storedTasks = Array.from(taskMap.values());
+      } else if (storedTasks.length === 0) {
         storedTasks = [
           {
             id: 'task-101-checkout',
@@ -1084,7 +1135,7 @@ export default function HousekeepingDashboard() {
   const pendingPercent = Math.max(0, 100 - cleanPercent - occupiedPercent);
 
   const todayDateStr = new Date().toISOString().split('T')[0];
-  const cleanedTodayRealCount = cleaningHistory.filter((h) => h.completed_at.startsWith(todayDateStr)).length || 26;
+  const cleanedTodayRealCount = cleaningHistory.filter((h) => h.completed_at.startsWith(todayDateStr)).length;
 
   return (
     <RoleGuard allowedRoles={['Housekeeping', 'Housekeeper', 'Super Admin', 'Admin', 'Hotel Manager', 'Manager']} pageName={{ en: 'Housekeeping Dashboard', am: 'የሀውስ ኪፒንግ ዳሽቦርድ' }}>
