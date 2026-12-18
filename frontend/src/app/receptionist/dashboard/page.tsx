@@ -895,14 +895,7 @@ export default function ReceptionistDashboard() {
           : []
       );
 
-      // 1. Add base sample reservations with full KYC images (excluding deleted)
-      DEFAULT_SAMPLE_RESERVATIONS.forEach((r) => {
-        if (!deletedIds.has(String(r.reservation_id))) {
-          idMap.set(String(r.reservation_id), r);
-        }
-      });
-
-      // 2. Add API data — resolve relative KYC image paths to full backend URL
+      // 1. Add API data — resolve relative KYC image paths to full backend URL
       const API_BASE = API_ORIGIN;
       const resolveImg = (img: string | null | undefined): string | null => {
         if (!img) return null;
@@ -969,10 +962,12 @@ export default function ReceptionistDashboard() {
       // Overlay API rooms, then overlay LocalStorage rooms, with complete property normalization
       const roomMap = new Map<string, Room>();
 
-      // 1. Seed fallback rooms
-      defaultFallbackRooms.forEach((r) => {
-        roomMap.set(String(r.room_number), { ...r });
-      });
+      // 1. Seed fallback rooms only if both API and LocalStorage returned no rooms
+      if (rmList.length === 0 && localRooms.length === 0) {
+        defaultFallbackRooms.forEach((r) => {
+          roomMap.set(String(r.room_number), { ...r });
+        });
+      }
 
       // 2. Overlay API rooms if present
       rmList.forEach((r: any) => {
