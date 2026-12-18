@@ -343,8 +343,15 @@ export default function RoomDetailPage() {
 
     try {
       await API.post('/reservations', payload);
-    } catch {
-      // Fallback local persistence so booking is always captured
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.message ||
+        (lang === 'am'
+          ? 'ቦታ ማስያዙን ወደ ዳታቤዝ ማስቀመጥ አልተቻለም። እባክዎ ኢንተርኔት ወይም ሰርቨሩን ያረጋግጡ።'
+          : 'Could not save reservation to the database. Please check server connection and try again.');
+      setBookingError(msg);
+      setSubmitting(false);
+      return;
     }
 
     try {

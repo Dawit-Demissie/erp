@@ -872,12 +872,24 @@ export default function ReceptionistDashboard() {
   ];
 
   // Fetch initial reservations & rooms
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
+      let resApiOk = false;
+      let roomsApiOk = false;
       const [resData, roomsData] = await Promise.all([
-        API.get('/reservations').catch(() => ({ data: { data: [] } })),
-        API.get('/rooms').catch(() => ({ data: { data: [] } })),
+        API.get('/reservations', { noCache: true } as any)
+          .then((r) => {
+            resApiOk = true;
+            return r;
+          })
+          .catch(() => ({ data: { data: [] } })),
+        API.get('/rooms', { noCache: true } as any)
+          .then((r) => {
+            roomsApiOk = true;
+            return r;
+          })
+          .catch(() => ({ data: { data: [] } })),
       ]);
 
       const resList: Reservation[] = resData.data.data || [];
@@ -887,7 +899,6 @@ export default function ReceptionistDashboard() {
           ? JSON.parse(localStorage.getItem('golden_hotel_reservations') || '[]')
           : [];
 
-      // Merge de-duplicated: Local data & API data with rich front/back KYC images
       const idMap = new Map<string, Reservation>();
       const deletedIds = new Set<string>(
         typeof window !== 'undefined'
@@ -905,31 +916,31 @@ export default function ReceptionistDashboard() {
 
       resList.forEach((r: any) => {
         const rKey = String(r.reservation_id);
-        if (!deletedIds.has(rKey)) {
-          idMap.set(rKey, {
-            ...r,
-            identification_type: r.identification_type || 'National ID / Fayda',
-            id_front_image: resolveImg(r.id_front_image),
-            id_back_image: resolveImg(r.id_back_image),
-          });
-        }
+        idMap.set(rKey, {
+          ...r,
+          identification_type: r.identification_type || 'National ID / Fayda',
+          id_front_image: resolveImg(r.id_front_image),
+          id_back_image: resolveImg(r.id_back_image),
+        });
       });
 
-      // 3. Add LocalStorage data (highest fidelity for live user actions like check-in, check-out, KYC edits)
-      localData.forEach((r) => {
-        const key = String(r.reservation_id);
-        if (!deletedIds.has(key)) {
-          const existing = idMap.get(key);
-          idMap.set(key, {
-            ...existing,
-            ...r,
-            id_front_image: r.id_front_image || existing?.id_front_image,
-            id_back_image: r.id_back_image || existing?.id_back_image,
-            guest_id_number: r.guest_id_number || existing?.guest_id_number,
-            status: r.status || existing?.status || 'Confirmed',
-          });
-        }
-      });
+      // 2. Only fall back to LocalStorage if the backend API is unreachable
+      if (!resApiOk) {
+        localData.forEach((r) => {
+          const key = String(r.reservation_id);
+          if (!deletedIds.has(key)) {
+            const existing = idMap.get(key);
+            idMap.set(key, {
+              ...existing,
+              ...r,
+              id_front_image: r.id_front_image || existing?.id_front_image,
+              id_back_image: r.id_back_image || existing?.id_back_image,
+              guest_id_number: r.guest_id_number || existing?.guest_id_number,
+              status: r.status || existing?.status || 'Confirmed',
+            });
+          }
+        });
+      }
 
       const mergedRes = Array.from(idMap.values()).sort(
         (a, b) => Number(b.reservation_id) - Number(a.reservation_id)
@@ -983,22 +994,24 @@ export default function ReceptionistDashboard() {
         });
       });
 
-      // 3. Overlay LocalStorage rooms
-      localRooms.forEach((r: any) => {
-        if (r.room_number) {
-          const num = String(r.room_number);
-          const prev = roomMap.get(num) || ({} as Room);
-          roomMap.set(num, {
-            ...prev,
-            ...r,
-            room_number: num,
-            type_name: r.type_name || r.room_type_name || prev.type_name || 'Standard Room',
-            price_per_night: Number(r.price_per_night || r.base_price || prev.price_per_night) || 2200,
-            status: (r.status as Room['status']) || prev.status || 'Available',
-            floor: Number(r.floor || r.floor_number || prev.floor) || Number(num[0]) || 1,
-          });
-        }
-      });
+      // 3. Overlay LocalStorage rooms only when API did not return rooms
+      if (!roomsApiOk || rmList.length === 0) {
+        localRooms.forEach((r: any) => {
+          if (r.room_number) {
+            const num = String(r.room_number);
+            const prev = roomMap.get(num) || ({} as Room);
+            roomMap.set(num, {
+              ...prev,
+              ...r,
+              room_number: num,
+              type_name: r.type_name || r.room_type_name || prev.type_name || 'Standard Room',
+              price_per_night: Number(r.price_per_night || r.base_price || prev.price_per_night) || 2200,
+              status: (r.status as Room['status']) || prev.status || 'Available',
+              floor: Number(r.floor || r.floor_number || prev.floor) || Number(num[0]) || 1,
+            });
+          }
+        });
+      }
 
       // 4. Reconcile room status with active checked-in reservations
       const checkedInRooms = new Set(
@@ -1094,13 +1107,19 @@ export default function ReceptionistDashboard() {
     };
 
     const handleFocusSync = () => {
-      fetchData();
+      fetchData(true);
       fetchComplaints();
     };
+
+    const syncInterval = setInterval(() => {
+      fetchData(true);
+      fetchComplaints();
+    }, 15000);
 
     window.addEventListener('storage', handleStorageSync);
     window.addEventListener('focus', handleFocusSync);
     return () => {
+      clearInterval(syncInterval);
       window.removeEventListener('storage', handleStorageSync);
       window.removeEventListener('focus', handleFocusSync);
     };

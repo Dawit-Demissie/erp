@@ -1221,7 +1221,13 @@ export default function HomePage() {
         setOccupiedRoomNumbers((prev) => new Set([...prev, roomNumber]));
         return;
       }
-      console.warn('Backend booking notice:', err);
+      setBookingConflictError(
+        errorMsg ||
+          (lang === 'am'
+            ? 'ቦታ ማስያዙን ወደ ዳታቤዝ ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።'
+            : 'Could not save reservation to the database. Please try again.')
+      );
+      return;
     }
 
     if (typeof window !== 'undefined') {
