@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { loginUser, googleAuthLogin } from '@/services/api';
+import { requestGoogleAccessToken } from '@/utils/googleAuth';
 import { Lock, Mail, ArrowRight, Globe, Loader2, Sparkles, Shield, User, ChevronRight, BedDouble } from 'lucide-react';
 
 import { useLanguage } from '@/context/LanguageContext';
@@ -87,12 +88,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      const googleData = {
-        email: email || 'manager@goldenhotel.com',
-        full_name: lang === 'am' ? 'ማናጀር (የጉግል ተጠቃሚ)' : 'Hotel Manager (Google User)',
-        google_id: 'google_id_123456',
-      };
-      const data = await googleAuthLogin(googleData);
+      const accessToken = await requestGoogleAccessToken();
+      const data = await googleAuthLogin({ access_token: accessToken });
       if (data.status === 'success') {
         const user = data.user;
         setAuthUser(user);
@@ -103,7 +100,7 @@ export default function LoginPage() {
         setError(data.message || (lang === 'am' ? 'በጉግል መግባት አልተሳካም።' : 'Google login failed.'));
       }
     } catch (err: any) {
-      setError(err.response?.data?.message || (lang === 'am' ? 'በጉግል መግባት አልተሳካም።' : 'Google login failed.'));
+      setError(err?.response?.data?.message || err?.message || (lang === 'am' ? 'በጉግል መግባት አልተሳካም።' : 'Google login failed.'));
     } finally {
       setLoading(false);
     }

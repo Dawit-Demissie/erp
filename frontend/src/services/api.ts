@@ -82,7 +82,7 @@ export const registerGuestAccount = async (payload: {
   return response.data;
 };
 
-export const googleAuthLogin = async (googleData: { email: string; full_name: string; google_id: string }) => {
+export const googleAuthLogin = async (googleData: { access_token?: string; credential?: string }) => {
   const response = await API.post('/auth/google', googleData);
   return response.data;
 };

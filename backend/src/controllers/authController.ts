@@ -151,33 +151,100 @@ export const loginUser = async (c: Context) => {
 export const googleAuthLogin = async (c: Context) => {
   try {
     const body = await c.req.json().catch(() => ({}));
-    const { email, full_name } = body;
+    const accessToken = body.access_token ? String(body.access_token).trim() : '';
+    const credential = body.credential ? String(body.credential).trim() : '';
 
-    const cleanEmail = email ? String(email).trim().toLowerCase() : 'manager@goldenhotel.com';
-    const name = full_name || 'Manager (Google User)';
-
-    let result = await pool.query('SELECT * FROM users WHERE LOWER(email) = $1', [cleanEmail]);
-
-    let user;
-    if (result.rows.length === 0) {
-      const inserted = await pool.query(
-        `INSERT INTO users (full_name, email, password_hash, role, is_active)
-         VALUES ($1, $2, 'GOOGLE_AUTH_USER', 'Manager', TRUE) RETURNING *;`,
-        [name, cleanEmail]
+    if (!accessToken && !credential) {
+      return c.json(
+        { status: 'error', message: 'Google token is required. Please sign in with your Google account.' },
+        400
       );
-      user = inserted.rows[0];
+    }
+
+    let verifiedEmail = '';
+    let verifiedName = 'Google User';
+    let emailVerified = false;
+
+    if (accessToken) {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!userInfoRes.ok) {
+        return c.json({ status: 'error', message: 'Invalid or expired Google access token.' }, 401);
+      }
+      const info: any = await userInfoRes.json();
+      verifiedEmail = String(info.email || '').trim().toLowerCase();
+      verifiedName = String(info.name || info.given_name || 'Google User').trim();
+      emailVerified = info.email_verified === true || info.email_verified === 'true';
+    } else if (credential) {
+      const tokenInfoRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      if (!tokenInfoRes.ok) {
+        return c.json({ status: 'error', message: 'Invalid or expired Google ID token.' }, 401);
+      }
+      const info: any = await tokenInfoRes.json();
+      const expectedClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+      if (expectedClientId && info.aud !== expectedClientId) {
+        return c.json({ status: 'error', message: 'Google token audience mismatch.' }, 401);
+      }
+      verifiedEmail = String(info.email || '').trim().toLowerCase();
+      verifiedName = String(info.name || info.given_name || 'Google User').trim();
+      emailVerified = info.email_verified === true || info.email_verified === 'true';
+    }
+
+    if (!verifiedEmail || !emailVerified) {
+      return c.json({ status: 'error', message: 'Google account email is not verified.' }, 401);
+    }
+
+    // 1. Check staff `users` table first
+    const staffResult = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email) = $1 AND is_active = TRUE LIMIT 1',
+      [verifiedEmail]
+    );
+    if (staffResult.rows.length > 0) {
+      const user = staffResult.rows[0];
+      return c.json({
+        status: 'success',
+        message: 'Google authentication successful',
+        user: {
+          user_id: user.user_id,
+          full_name: user.full_name,
+          email: user.email,
+          role: user.role,
+          phone_number: user.phone_number,
+        },
+      }, 200);
+    }
+
+    // 2. Otherwise sign in or register in `guests` table (Guest role only)
+    const guestResult = await pool.query(
+      'SELECT * FROM guests WHERE LOWER(COALESCE(email, \'\')) = $1 ORDER BY guest_id ASC LIMIT 1',
+      [verifiedEmail]
+    );
+
+    let guest;
+    if (guestResult.rows.length === 0) {
+      const inserted = await pool.query(
+        `INSERT INTO guests (full_name, email, phone_number, password_hash)
+         VALUES ($1, $2, $3, 'GOOGLE_AUTH_GUEST') RETURNING *;`,
+        [verifiedName, verifiedEmail, 'Google Account']
+      );
+      guest = inserted.rows[0];
     } else {
-      user = result.rows[0];
+      guest = guestResult.rows[0];
     }
 
     return c.json({
       status: 'success',
       message: 'Google authentication successful',
       user: {
-        user_id: user.user_id,
-        full_name: user.full_name,
-        email: user.email,
-        role: user.role
+        user_id: guest.guest_id,
+        guest_id: guest.guest_id,
+        full_name: guest.full_name,
+        email: guest.email,
+        role: 'Guest',
+        phone_number: guest.phone_number,
       },
     }, 200);
   } catch (error: any) {
