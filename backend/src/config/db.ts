@@ -40,14 +40,122 @@ async function seedDefaultUsers(client: PoolClient | Pool) {
       );
     `);
 
+    // Ensure core schema exists even on cloud hosts where ../database/schema.sql is outside rootDir
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        user_id SERIAL PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        email VARCHAR(100) UNIQUE NOT NULL,
+        password_hash VARCHAR(255) NOT NULL,
+        role VARCHAR(50) NOT NULL,
+        phone_number VARCHAR(20),
+        is_active BOOLEAN DEFAULT TRUE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS room_types (
+        room_type_id SERIAL PRIMARY KEY,
+        name VARCHAR(50) UNIQUE NOT NULL,
+        description TEXT,
+        base_price DECIMAL(10,2) NOT NULL,
+        capacity INT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS rooms (
+        room_id SERIAL PRIMARY KEY,
+        room_number VARCHAR(20) UNIQUE NOT NULL,
+        room_type_id INT REFERENCES room_types(room_type_id) ON DELETE CASCADE,
+        status VARCHAR(30) DEFAULT 'Available',
+        floor_number INT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS guests (
+        guest_id SERIAL PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        email VARCHAR(100),
+        phone_number VARCHAR(20) NOT NULL,
+        password_hash VARCHAR(255),
+        failed_login_attempts INT DEFAULT 0,
+        locked_until TIMESTAMP,
+        identification_type VARCHAR(50),
+        identification_number VARCHAR(100) UNIQUE,
+        id_front_image TEXT,
+        id_back_image TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS reservations (
+        reservation_id SERIAL PRIMARY KEY,
+        guest_id INT REFERENCES guests(guest_id) ON DELETE CASCADE,
+        room_id INT REFERENCES rooms(room_id) ON DELETE SET NULL,
+        check_in_date TIMESTAMP NOT NULL,
+        check_out_date TIMESTAMP NOT NULL,
+        status VARCHAR(30) DEFAULT 'Pending',
+        total_amount DECIMAL(10,2) NOT NULL,
+        notes TEXT,
+        guests_count INT DEFAULT 1,
+        id_front_image TEXT,
+        id_back_image TEXT,
+        created_by INT REFERENCES users(user_id),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS payments (
+        payment_id SERIAL PRIMARY KEY,
+        reservation_id INT REFERENCES reservations(reservation_id) ON DELETE CASCADE,
+        amount DECIMAL(10,2) NOT NULL,
+        payment_method VARCHAR(50) NOT NULL,
+        payment_status VARCHAR(30) DEFAULT 'Pending',
+        transaction_reference VARCHAR(100) UNIQUE,
+        paid_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS housekeeping (
+        task_id SERIAL PRIMARY KEY,
+        room_id INT REFERENCES rooms(room_id) ON DELETE CASCADE,
+        assigned_to INT REFERENCES users(user_id) ON DELETE SET NULL,
+        task_status VARCHAR(30) DEFAULT 'Pending',
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS restaurant_menu (
+        menu_id SERIAL PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        name_en VARCHAR(200),
+        name_am VARCHAR(200),
+        category VARCHAR(100) NOT NULL,
+        base_price DECIMAL(10,2) NOT NULL,
+        description TEXT,
+        tag VARCHAR(100),
+        image TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS pos_orders (
+        order_id SERIAL PRIMARY KEY,
+        reservation_id INT REFERENCES reservations(reservation_id) ON DELETE CASCADE,
+        item_name VARCHAR(100) NOT NULL,
+        quantity INT NOT NULL,
+        unit_price DECIMAL(10,2) NOT NULL,
+        total_price DECIMAL(10,2) GENERATED ALWAYS AS (quantity * unit_price) STORED,
+        order_status VARCHAR(30) DEFAULT 'Pending',
+        ordered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS service_requests (
+        id SERIAL PRIMARY KEY,
+        room_number VARCHAR(50) NOT NULL,
+        service_type VARCHAR(100) NOT NULL,
+        description TEXT,
+        status VARCHAR(50) DEFAULT 'Pending',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    await client.query(`ALTER TABLE reservations ADD COLUMN IF NOT EXISTS notes TEXT;`).catch(() => {});
+    await client.query(`ALTER TABLE reservations ADD COLUMN IF NOT EXISTS guests_count INT DEFAULT 1;`).catch(() => {});
+    await client.query(`ALTER TABLE reservations ADD COLUMN IF NOT EXISTS id_front_image TEXT;`).catch(() => {});
+    await client.query(`ALTER TABLE reservations ADD COLUMN IF NOT EXISTS id_back_image TEXT;`).catch(() => {});
+
     if (!tableCheck.rows[0].exists) {
-      console.log('Users table missing. Initializing database schema...');
-      const schemaPath = path.join(__dirname, '../../../database/schema.sql');
-      if (fs.existsSync(schemaPath)) {
-        const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-        await client.query(schemaSql);
-        console.log('Database schema created successfully.');
-      }
+      console.log('Users table was missing; core schema initialized.');
       const seedPath = path.join(__dirname, '../../../database/seed.sql');
       if (fs.existsSync(seedPath)) {
         const seedSql = fs.readFileSync(seedPath, 'utf8');
@@ -105,6 +213,17 @@ async function seedDefaultUsers(client: PoolClient | Pool) {
          VALUES ('Hotel Guest', 'guest@goldenhotel.com', '+251911000009', $1)`,
         [hash1]
       ).catch(() => {});
+    }
+
+    const roomTypesCheck = await client.query('SELECT COUNT(*) FROM room_types');
+    if (Number(roomTypesCheck.rows[0].count) === 0) {
+      await client.query(`
+        INSERT INTO room_types (name, description, base_price, capacity) VALUES
+        ('Single', 'Standard single room', 1500.00, 1),
+        ('Double', 'Double occupancy room', 2500.00, 2),
+        ('VIP Suite', 'Luxury suite with pool view', 5000.00, 4)
+        ON CONFLICT (name) DO NOTHING;
+      `);
     }
 
     const roomsCheck = await client.query('SELECT COUNT(*) FROM rooms');
