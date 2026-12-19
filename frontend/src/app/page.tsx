@@ -769,25 +769,27 @@ export default function HomePage() {
         } catch {}
       }
 
-      API.get('/rooms')
+      API.get('/rooms', { noCache: true } as any)
         .then((res) => {
           const apiRooms: any[] = res.data?.data || res.data || [];
           const roomMap = new Map<string, any>();
 
-          // Base room templates
-          ROOMS_DATA.forEach((r) => {
-            const num = r.id.replace('room-', '');
-            roomMap.set(num, {
-              room_number: num,
-              room_type_name: r.categoryAm || r.categoryEn,
-              base_price: r.price,
-              floor_number: 1,
-              capacity: 2,
-              status: 'Available',
-              image: r.image,
-              description: r.descriptionEn,
+          if (apiRooms.length === 0) {
+            // Base room templates only when API returns no rooms
+            ROOMS_DATA.forEach((r) => {
+              const num = r.id.replace('room-', '');
+              roomMap.set(num, {
+                room_number: num,
+                room_type_name: r.categoryAm || r.categoryEn,
+                base_price: r.price,
+                floor_number: 1,
+                capacity: 2,
+                status: 'Available',
+                image: r.image,
+                description: r.descriptionEn,
+              });
             });
-          });
+          }
 
           // Overlay with API rooms from database
           apiRooms.forEach((r) => {
@@ -802,21 +804,23 @@ export default function HomePage() {
             }
           });
 
-          // Overlay with latest local storage rooms managed by admin & checkout turnover
-          localRooms.forEach((r) => {
-            if (r?.room_number) {
-              const numStr = String(r.room_number);
-              const prev = roomMap.get(numStr) || {};
-              roomMap.set(numStr, {
-                ...prev,
-                ...r,
-                room_number: numStr,
-                status: r.status || prev.status || 'Available',
-                base_price: Number(r.base_price) > 0 ? Number(r.base_price) : (Number(prev.base_price) > 0 ? Number(prev.base_price) : 2500),
-                room_type_name: r.room_type_name || prev.room_type_name || 'Single',
-              });
-            }
-          });
+          // Only use localStorage rooms when API returned no rooms
+          if (apiRooms.length === 0) {
+            localRooms.forEach((r) => {
+              if (r?.room_number) {
+                const numStr = String(r.room_number);
+                const prev = roomMap.get(numStr) || {};
+                roomMap.set(numStr, {
+                  ...prev,
+                  ...r,
+                  room_number: numStr,
+                  status: r.status || prev.status || 'Available',
+                  base_price: Number(r.base_price) > 0 ? Number(r.base_price) : (Number(prev.base_price) > 0 ? Number(prev.base_price) : 2500),
+                  room_type_name: r.room_type_name || prev.room_type_name || 'Single',
+                });
+              }
+            });
+          }
 
           const allRooms = Array.from(roomMap.values());
           if (allRooms.length > 0) {
