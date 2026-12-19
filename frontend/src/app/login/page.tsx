@@ -321,19 +321,6 @@ export default function LoginPage() {
           </svg>
           {lang === 'am' ? 'በGoogle መለያ ይግቡ' : 'Sign in with Google Workspace'}
         </button>
-
-        {/* ── Guest Portal Link ── */}
-        <div className="text-center pt-1">
-          <p className="text-[11px] text-[#8B7355] mb-2">
-            {lang === 'am' ? 'በዚህ ሆቴል ያሉ እንግዳ ነዎት?' : 'Currently staying at Golden Hotel?'}
-          </p>
-          <a href="/guest/portal"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 font-bold rounded-xl text-xs transition cursor-pointer">
-            <BedDouble className="h-3.5 w-3.5" />
-            {lang === 'am' ? 'ሬዘርቬሽን ይፈልጉ — ምዝገባ አያስፈልግም' : 'Guest Portal — No Login Required'}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </a>
-        </div>
       </div>
     </div>
 
