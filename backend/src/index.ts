@@ -30,17 +30,26 @@ app.get('/', (c) =>
 );
 
 app.get('/api/health', async (c) => {
+  let dbHost = 'not-set';
+  try {
+    if (process.env.DATABASE_URL) {
+      dbHost = new URL(process.env.DATABASE_URL).hostname;
+    }
+  } catch {
+    dbHost = 'invalid-url';
+  }
   try {
     const result = await pgPool.query('SELECT NOW()');
     const roomsRes = await pgPool.query('SELECT COUNT(*) FROM rooms').catch((e: any) => ({ rows: [{ count: null }], error: e.message }));
     return c.json({
       status: 'success',
       database: 'Connected',
+      dbHost,
       timestamp: result.rows[0].now,
       roomsCount: roomsRes.rows?.[0]?.count ?? null,
     });
   } catch (error: any) {
-    return c.json({ status: 'error', database: 'Disconnected', message: error.message }, 500);
+    return c.json({ status: 'error', database: 'Disconnected', dbHost, message: error.message }, 500);
   }
 });
 

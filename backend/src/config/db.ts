@@ -1,9 +1,11 @@
 import { Pool, PoolClient } from 'pg';
+import dns from 'dns';
 import dotenv from 'dotenv';
 import bcrypt from 'bcrypt';
 import fs from 'fs';
 import path from 'path';
 
+dns.setDefaultResultOrder('ipv4first');
 dotenv.config();
 
 const connectionString = process.env.DATABASE_URL;
