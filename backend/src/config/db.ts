@@ -227,19 +227,30 @@ async function seedDefaultUsers(client: PoolClient | Pool) {
     }
 
     const roomsCheck = await client.query('SELECT COUNT(*) FROM rooms');
-    if (Number(roomsCheck.rows[0].count) === 0) {
+    if (Number(roomsCheck.rows[0].count) < 18) {
       await client.query(`
         INSERT INTO rooms (room_number, room_type_id, status, floor_number) VALUES
         ('101', 1, 'Available', 1),
         ('102', 1, 'Available', 1),
+        ('103', 1, 'Available', 1),
+        ('104', 1, 'Available', 1),
+        ('105', 1, 'Available', 1),
         ('201', 2, 'Available', 2),
+        ('202', 2, 'Available', 2),
+        ('203', 2, 'Available', 2),
         ('204', 2, 'Available', 2),
+        ('205', 2, 'Available', 2),
+        ('301', 2, 'Available', 3),
         ('302', 2, 'Available', 3),
+        ('303', 2, 'Available', 3),
+        ('304', 2, 'Available', 3),
+        ('305', 2, 'Available', 3),
+        ('412', 3, 'Available', 4),
         ('501', 3, 'Available', 5),
         ('PH-1', 3, 'Available', 6)
         ON CONFLICT (room_number) DO NOTHING;
       `);
-      console.log('Default rooms seeded successfully!');
+      console.log('All 18 default rooms ensured successfully!');
     }
 
     // Ensure no room is stuck as 'Occupied' without an active guest reservation
