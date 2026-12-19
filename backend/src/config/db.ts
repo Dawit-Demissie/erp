@@ -230,24 +230,24 @@ async function seedDefaultUsers(client: PoolClient | Pool) {
     if (Number(roomsCheck.rows[0].count) < 18) {
       await client.query(`
         INSERT INTO rooms (room_number, room_type_id, status, floor_number) VALUES
-        ('101', 1, 'Available', 1),
-        ('102', 1, 'Available', 1),
-        ('103', 1, 'Available', 1),
-        ('104', 1, 'Available', 1),
-        ('105', 1, 'Available', 1),
-        ('201', 2, 'Available', 2),
-        ('202', 2, 'Available', 2),
-        ('203', 2, 'Available', 2),
-        ('204', 2, 'Available', 2),
-        ('205', 2, 'Available', 2),
-        ('301', 2, 'Available', 3),
-        ('302', 2, 'Available', 3),
-        ('303', 2, 'Available', 3),
-        ('304', 2, 'Available', 3),
-        ('305', 2, 'Available', 3),
-        ('412', 3, 'Available', 4),
-        ('501', 3, 'Available', 5),
-        ('PH-1', 3, 'Available', 6)
+        ('101', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+        ('102', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+        ('103', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+        ('104', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+        ('105', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+        ('201', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+        ('202', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+        ('203', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+        ('204', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+        ('205', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+        ('301', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+        ('302', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+        ('303', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+        ('304', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+        ('305', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+        ('412', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 4),
+        ('501', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 5),
+        ('PH-1', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 6)
         ON CONFLICT (room_number) DO NOTHING;
       `);
       console.log('All 18 default rooms ensured successfully!');

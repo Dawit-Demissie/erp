@@ -74,6 +74,27 @@ INSERT INTO room_types (name, description, base_price, capacity) VALUES
 ('VIP Suite', 'Luxury suite with pool view', 5000, 4)
 ON CONFLICT DO NOTHING;
 
+INSERT INTO rooms (room_number, room_type_id, status, floor_number) VALUES
+('101', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+('102', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+('103', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+('104', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+('105', (SELECT room_type_id FROM room_types WHERE name = 'Single' LIMIT 1), 'Available', 1),
+('201', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+('202', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+('203', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+('204', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+('205', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 2),
+('301', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+('302', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+('303', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+('304', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+('305', (SELECT room_type_id FROM room_types WHERE name = 'Double' LIMIT 1), 'Available', 3),
+('412', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 4),
+('501', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 5),
+('PH-1', (SELECT room_type_id FROM room_types WHERE name = 'VIP Suite' LIMIT 1), 'Available', 6)
+ON CONFLICT (room_number) DO NOTHING;
+
 -- Sample dynamic-pricing rules: one holiday-specific, one general weekend rule
 INSERT INTO ai_dynamic_pricing_rules (rule_name, target_date, traffic_level, price_multiplier) VALUES
 ('Meskel Holiday Surge', '2026-09-27', 'High', 1.35),
