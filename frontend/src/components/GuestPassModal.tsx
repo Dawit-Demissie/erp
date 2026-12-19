@@ -23,6 +23,7 @@ import {
   BellRing,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import API from '@/services/api';
 
 export interface BookingReservation {
   reservation_id?: number | string;
@@ -106,7 +107,7 @@ export default function GuestPassModal({
 
   if (!isOpen) return null;
 
-  const performLookup = (query: string) => {
+  const performLookup = async (query: string) => {
     const clean = query.trim().toUpperCase();
     if (!clean) {
       setSearchError(lang === 'am' ? 'እባክዎ የመለያ ቁጥር ወይም ስልክ ያስገቡ' : 'Please enter a reference code or phone number');
@@ -117,13 +118,41 @@ export default function GuestPassModal({
     setSearchError(null);
 
     try {
-      const stored = localStorage.getItem('golden_hotel_reservations');
-      const list: BookingReservation[] = stored ? JSON.parse(stored) : [];
+      let apiList: BookingReservation[] = [];
+      try {
+        const res = await API.get('/reservations', { noCache: true } as any);
+        const rows = res.data?.data || res.data || [];
+        if (Array.isArray(rows)) {
+          apiList = rows.map((r: any) => {
+            const notesText = String(r.notes || '');
+            const refMatch = notesText.match(/Ref:\s*(GH-[A-Z0-9-]+|[A-Z0-9-]+)/i);
+            return {
+              ...r,
+              reference_code: r.reference_code || (refMatch ? refMatch[1].toUpperCase() : `GH-${r.reservation_id}`),
+              guest_phone: r.guest_phone || r.phone_number || '',
+              guest_email: r.guest_email || r.email || '',
+              room_number: String(r.room_number || '101'),
+              check_in_date: String(r.check_in_date || '').slice(0, 10),
+              check_out_date: String(r.check_out_date || '').slice(0, 10),
+              total_amount: Number(r.total_amount) || 0,
+            };
+          });
+        }
+      } catch {
+        // Fallback to localStorage below if API is unreachable
+      }
 
+      const stored = typeof window !== 'undefined' ? localStorage.getItem('golden_hotel_reservations') : null;
+      const localList: BookingReservation[] = stored ? JSON.parse(stored) : [];
+      const list: BookingReservation[] = apiList.length > 0 ? apiList : localList;
+
+      const cleanPhone = clean.replace(/\s+/g, '');
       const found = list.find(
-        (r) =>
-          (r.reference_code && r.reference_code.toUpperCase().includes(clean)) ||
-          (r.guest_phone && r.guest_phone.replace(/\s+/g, '').includes(clean.replace(/\s+/g, '')))
+        (r: any) =>
+          (r.reference_code && String(r.reference_code).toUpperCase().includes(clean)) ||
+          (r.notes && String(r.notes).toUpperCase().includes(clean)) ||
+          (`GH-${r.reservation_id}`.toUpperCase() === clean) ||
+          (r.guest_phone && String(r.guest_phone).replace(/\s+/g, '').includes(cleanPhone))
       );
 
       if (found) {
