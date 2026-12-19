@@ -140,6 +140,11 @@ export const createReservation = async (c: Context) => {
 
     const body = await c.req.json();
     let { guest_id, room_id, check_in_date, check_out_date, total_amount, created_by, guest_name, phone_number, email, notes, guests_count } = body;
+    const rawNotes = (notes || body.special_requests || '').toString().trim();
+    const refCode = (body.reference_code || body.booking_code || `GH-${Math.floor(100000 + Math.random() * 900000)}`).toString().trim();
+    notes = rawNotes.includes('Ref:')
+      ? rawNotes
+      : `Ref: ${refCode}${rawNotes ? ` • ${rawNotes}` : ''}`;
     const idNumber = body.id_number || body.guest_id_number || body.identification_number || null;
     const idType = body.identification_type || 'National ID / Fayda';
     const idFront = body.id_front_image || null;

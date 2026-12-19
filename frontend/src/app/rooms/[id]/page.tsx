@@ -333,6 +333,8 @@ export default function RoomDetailPage() {
       guests_count: Number(guestsCount) || 1,
       total_amount: totalPrice,
       special_requests: specialRequests.trim() || undefined,
+      notes: `Ref: ${bookingCode}${specialRequests.trim() ? ` • ${specialRequests.trim()}` : ''}`,
+      reference_code: bookingCode,
       id_type: idVerification.idType,
       guest_id_number: idVerification.idNumber.trim() || undefined,
       id_front_image: idVerification.frontImage,
