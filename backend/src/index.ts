@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import dotenv from 'dotenv';
-import pool from './config/db';
+import { pool as pgPool } from './config/db';
 
 import userRoutes from './routes/userRoutes';
 import roomRoutes from './routes/roomRoutes';
@@ -31,8 +31,14 @@ app.get('/', (c) =>
 
 app.get('/api/health', async (c) => {
   try {
-    const result = await pool.query('SELECT NOW()');
-    return c.json({ status: 'success', database: 'Connected', timestamp: result.rows[0].now });
+    const result = await pgPool.query('SELECT NOW()');
+    const roomsRes = await pgPool.query('SELECT COUNT(*) FROM rooms').catch((e: any) => ({ rows: [{ count: null }], error: e.message }));
+    return c.json({
+      status: 'success',
+      database: 'Connected',
+      timestamp: result.rows[0].now,
+      roomsCount: roomsRes.rows?.[0]?.count ?? null,
+    });
   } catch (error: any) {
     return c.json({ status: 'error', database: 'Disconnected', message: error.message }, 500);
   }
